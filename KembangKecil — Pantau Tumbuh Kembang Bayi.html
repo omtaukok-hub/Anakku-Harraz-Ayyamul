@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KembangKecil — Pemantauan Tumbuh Kembang Bayi</title>
+
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Firebase Compat SDK (Firestore + App) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Pengaturan scroll normal agar halaman tidak terkunci atau terpotong di HP */
+    html,
+    body,
+    main {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      height: auto;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overflow-y: visible;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .toast-anim {
+      animation: popIn 0.22s ease-out forwards;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="flex flex-col">
+
+  <!-- HEADER NORMAL (TIDAK STICKY AGAR TIDAK MENGHALANGI SCROLL DI HP) -->
+  <header class="relative z-10 w-full bg-white border-b border-slate-200/80">
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <!-- Ikon SVG Bayi -->
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 via-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-xs shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21c4.97 0 9-3.582 9-8 0-2.67-1.45-5.04-3.71-6.49M12 21c-4.97 0-9-3.582-9-8 0-2.67 1.45-5.04 3.71-6.49M12 21V9m0 0a3 3 0 100-6 3 3 0 000 6zm-3.5 5h.01M15.5 14h.01M9.5 17c.7.6 1.55 1 2.5 1s1.8-.4 2.5-1" />
+            </svg>
+          </div>
+
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+                KembangKecil
+              </span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200/70">
+                Pantau Tumbuh Kembang
+              </span>
+              <span id="roleBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                Peran Aktif: Ayah
+              </span>
+              <span id="cloudStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                <span id="cloudStatusLabel">Mode Lokal (localStorage)</span>
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 mt-1.5">
+              <strong id="summaryBabyName" class="text-slate-800">Adik Kecil</strong>
+              <span aria-hidden="true">•</span>
+              <span id="summaryBabyAge">Usia 1–3 bln (data awal)</span>
+              <span aria-hidden="true">•</span>
+              <span id="summaryLastEdit">Diperbarui oleh Ayah</span>
+              <span aria-hidden="true">•</span>
+              <span id="summaryRoomCode" class="inline-flex items-center px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 font-semibold border border-teal-200/60">
+                Ruang: keluarga-dimas-hanifa
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tombol Peran Cepat & Tindakan Utama -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200/80" role="group" aria-label="Pilih Peran">
+            <button
+              type="button"
+              data-quick-editor="Ayah"
+              class="quick-editor-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+            >
+              Ayah
+            </button>
+            <button
+              type="button"
+              data-quick-editor="Bunda"
+              class="quick-editor-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+            >
+              Bunda
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="btnLoadSeedNow"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4 text-amber-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Muat Data Awal (1–3 Bulan)</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnOpenFirebaseModal"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4 text-indigo-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+            </svg>
+            <span>Pengaturan Firebase</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnOpenShareModal"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            <span>Salin Link &amp; Share</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnTopSaveProfile"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 shadow-2xs active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>Simpan Profil</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- FORM PROFIL BAYI (LANGSUNG TERISI NILAI DEFAULT) -->
+      <form id="profileForm" class="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3.5 sm:p-4" novalidate>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-3">
+            <label for="profileNameInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Nama Bayi <span class="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              id="profileNameInput"
+              maxlength="60"
+              placeholder="Adik Kecil"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="profileBirthDateInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Tanggal Lahir
+            </label>
+            <input
+              type="date"
+              id="profileBirthDateInput"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="profileGenderSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Jenis Kelamin
+            </label>
+            <select
+              id="profileGenderSelect"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+            >
+              <option value="Belum dipilih">Belum dipilih</option>
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-3">
+            <label for="profileNoteInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Catatan Profil
+            </label>
+            <input
+              type="text"
+              id="profileNoteInput"
+              maxlength="140"
+              placeholder="Catatan pertumbuhan bulan 1–3"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="profileEditorInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Pengedit Aktif
+            </label>
+            <input
+              type="text"
+              id="profileEditorInput"
+              list="editorChoices"
+              maxlength="40"
+              placeholder="Ayah"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+            />
+          </div>
+        </div>
+
+        <datalist id="editorChoices">
+          <option value="Ayah"></option>
+          <option value="Bunda"></option>
+          <option value="Nenek"></option>
+          <option value="Kakek"></option>
+        </datalist>
+
+        <div id="profileErrorBox" class="hidden mt-2.5 text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+      </form>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- 3 KARTU KPI RINGKASAN -->
+    <section aria-label="Kartu Ringkasan Pertumbuhan" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- KPI Berat Badan -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Berat Badan Terkini</span>
+          <span id="kpiBbAgeTag" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700">
+            3 bulan
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiBbKgValue" class="text-3xl font-extrabold text-slate-900 tracking-tight">5,01 kg</span>
+          <span id="kpiBbGramValue" class="text-sm font-medium text-slate-500">(5.005 g)</span>
+        </div>
+        <div id="kpiBbDiffTag" class="mt-3 inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">
+          +905 g dari bulan lalu
+        </div>
+      </div>
+
+      <!-- KPI Panjang Badan -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Panjang Badan Terkini</span>
+          <span id="kpiPbAgeTag" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700">
+            3 bulan
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiPbCmValue" class="text-3xl font-extrabold text-slate-900 tracking-tight">55 cm</span>
+          <span class="text-xs font-medium text-slate-400">Panjang / Tinggi</span>
+        </div>
+        <div id="kpiPbDiffTag" class="mt-3 inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700">
+          +4 cm dari bulan lalu
+        </div>
+      </div>
+
+      <!-- KPI Lingkar Kepala -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">Lingkar Kepala Terkini</span>
+          <span id="kpiLkAgeTag" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+            1 bulan
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiLkCmValue" class="text-3xl font-extrabold text-slate-900 tracking-tight">33 cm</span>
+          <span id="kpiLkSubTag" class="text-xs font-medium text-slate-500">Tercatat di 1 bulan</span>
+        </div>
+        <div id="kpiLkNoteTag" class="mt-3 inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-50/70 text-indigo-700">
+          LK bulan 2 &amp; 3 belum diisi
+        </div>
+      </div>
+    </section>
+
+    <!-- FORM INPUT / EDIT PENGUKURAN + 2 GRAFIK TREN (BB kg & PB cm) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Form Pengukuran Bulanan -->
+      <div id="measurementFormCard" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 id="measurementFormTitle" class="text-base sm:text-lg font-bold text-slate-900">
+              Tambah / Edit Pengukuran Bulanan
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Input data bulan baru atau klik Edit pada baris tabel untuk memperbarui data.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="btnCancelEditMeasurement"
+            class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg transition"
+          >
+            Batal Edit
+          </button>
+        </div>
+
+        <form id="measurementForm" class="space-y-4" novalidate>
+          <input type="hidden" id="editingMeasurementId" value="" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="mAgeMonthsInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Usia (Bulan) <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="number"
+                id="mAgeMonthsInput"
+                min="0"
+                max="60"
+                step="1"
+                placeholder="4"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label for="mDateInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Tanggal Ukur (Opsional)
+              </label>
+              <input
+                type="date"
+                id="mDateInput"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label for="mWeightGramsInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Berat Badan (g) <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="number"
+                id="mWeightGramsInput"
+                min="500"
+                max="50000"
+                step="1"
+                placeholder="5650"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+              />
+              <span id="mWeightKgHint" class="block text-[11px] font-semibold text-teal-700 mt-1">≈ 0,00 kg</span>
+            </div>
+
+            <div>
+              <label for="mHeightCmInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Panjang Badan (cm) <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="number"
+                id="mHeightCmInput"
+                min="25"
+                max="150"
+                step="0.1"
+                placeholder="58.0"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+              />
+              <span class="block text-[11px] text-slate-400 mt-1">Satuan cm</span>
+            </div>
+
+            <div>
+              <label for="mHeadCmInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Lingkar Kepala (cm)
+              </label>
+              <input
+                type="number"
+                id="mHeadCmInput"
+                min="20"
+                max="70"
+                step="0.1"
+                placeholder="Kosongkan jika blm"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+              />
+              <span class="block text-[11px] text-slate-400 mt-1">Opsional</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="mNoteInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Catatan Pengukuran
+              </label>
+              <input
+                type="text"
+                id="mNoteInput"
+                maxlength="140"
+                placeholder="Posyandu / dokter anak"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label for="mUpdatedByInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Diubah Oleh <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="mUpdatedByInput"
+                list="editorChoices"
+                maxlength="40"
+                placeholder="Ayah / Bunda"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+              />
+            </div>
+          </div>
+
+          <div id="measurementErrorBox" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+          <button
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-semibold text-sm shadow-2xs transition flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span id="measurementSubmitText">Simpan Data Pengukuran</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- 2 Grafik Tren Terpisah: Berat Badan (kg) & Panjang Badan (cm) -->
+      <div class="lg:col-span-7 space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Grafik Berat Badan (kg)</h2>
+              <p class="text-xs text-slate-500">Tren berat badan bulanan (dikonversi otomatis dari gram ke kg)</p>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-700">Satuan kg</span>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="weightChartCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Grafik Panjang Badan (cm)</h2>
+              <p class="text-xs text-slate-500">Tren panjang/tinggi badan bulanan dalam sentimeter</p>
+            </div>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">Satuan cm</span>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="heightChartCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABEL RIWAYAT PENGUKURAN & TOMBOL EXPORT / SALIN TSV / JSON -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Tabel Riwayat Pengukuran</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Menampilkan berat badan (gram &amp; kg), selisih kenaikan bulanan, panjang badan, lingkar kepala, pengedit, dan opsi export/import.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="btnCopyTsv"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span>Salin TSV (Sheets/Excel)</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnExportCsv"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnExportJson"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Export JSON</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnImportJsonTrigger"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 active:scale-[0.99] transition"
+          >
+            <svg class="w-4 h-4 text-indigo-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>Import JSON</span>
+          </button>
+          <input type="file" id="importJsonFileInput" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <div class="custom-scroll overflow-x-auto border border-slate-200/80 rounded-xl">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+            <tr>
+              <th scope="col" class="px-4 py-3 text-left font-semibold whitespace-nowrap">Usia</th>
+              <th scope="col" class="px-4 py-3 text-left font-semibold whitespace-nowrap">Tanggal Ukur</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold whitespace-nowrap">BB (gram)</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold whitespace-nowrap">BB (kg)</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold whitespace-nowrap">Kenaikan BB</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold whitespace-nowrap">PB (cm)</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold whitespace-nowrap">Kenaikan PB</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold whitespace-nowrap">LK (cm)</th>
+              <th scope="col" class="px-4 py-3 text-left font-semibold whitespace-nowrap">Catatan</th>
+              <th scope="col" class="px-4 py-3 text-left font-semibold whitespace-nowrap">Diubah Oleh</th>
+              <th scope="col" class="px-4 py-3 text-center font-semibold whitespace-nowrap">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-slate-100 bg-white text-slate-800">
+            <!-- Diisi otomatis oleh JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LOG AKTIVITAS ("SIAPA MENGUBAH APA") -->
+    <section aria-label="Log Aktivitas Siapa Mengubah Apa" class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Log Aktivitas ("Siapa Mengubah Apa")</h2>
+            <span id="activityCountPill" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+              0 catatan
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Riwayat perubahan profil dan pengukuran bulanan untuk memantau siapa mengubah apa.
+          </p>
+        </div>
+
+        <!-- Tombol Filter: Semua, Ayah, Bunda -->
+        <div id="activityFilterGroup" class="inline-flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80" role="group" aria-label="Filter Log Aktivitas">
+          <button
+            type="button"
+            data-log-filter="Semua"
+            class="log-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+          >
+            Semua
+          </button>
+          <button
+            type="button"
+            data-log-filter="Ayah"
+            class="log-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+          >
+            Ayah
+          </button>
+          <button
+            type="button"
+            data-log-filter="Bunda"
+            class="log-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+          >
+            Bunda
+          </button>
+        </div>
+      </div>
+
+      <div id="activityLogContainer" class="custom-scroll max-h-96 overflow-y-auto divide-y divide-slate-100 border border-slate-200/80 rounded-xl bg-slate-50/40">
+        <!-- Diisi otomatis oleh JavaScript -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-200/80 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p id="footerStatusText"><strong>KembangKecil</strong> — Penyimpanan otomatis aktif (localStorage + sinkronisasi Firebase Firestore opsional).</p>
+      <span class="font-medium text-slate-600">Konsultasikan pertumbuhan anak dengan dokter / Posyandu</span>
+    </div>
+  </footer>
+
+  <!-- MODAL PENGATURAN FIREBASE FIRESTORE -->
+  <div id="firebaseModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="firebaseModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scroll p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+            Sinkronisasi Real-Time
+          </span>
+          <h2 id="firebaseModalTitle" class="text-lg font-extrabold text-slate-900 mt-1">
+            Pengaturan Firebase Firestore
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Masukkan <code class="bg-slate-100 px-1.5 py-0.5 rounded">firebaseConfig</code> dan Kode Ruang Keluarga agar perubahan langsung terlihat di HP pasangan.
+          </p>
+        </div>
+        <button
+          type="button"
+          id="btnCloseFirebaseModal"
+          class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+          aria-label="Tutup modal Firebase"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="firebaseConfigForm" class="space-y-4" novalidate>
+        <div>
+          <label for="firebaseRoomInput" class="block text-xs font-bold text-slate-700 mb-1.5">
+            Kode Ruang Keluarga
+          </label>
+          <input
+            type="text"
+            id="firebaseRoomInput"
+            maxlength="64"
+            placeholder="keluarga-dimas-hanifa"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+          />
+        </div>
+
+        <div>
+          <label for="firebaseConfigTextarea" class="block text-xs font-bold text-slate-700 mb-1.5">
+            Firebase Config (JSON atau Objek JavaScript)
+          </label>
+          <textarea
+            id="firebaseConfigTextarea"
+            rows="7"
+            placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "proyek-anda.firebaseapp.com",
+  "projectId": "proyek-anda",
+  "storageBucket": "proyek-anda.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+          ></textarea>
+        </div>
+
+        <div id="firebaseModalError" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            id="btnResetFirebaseConfig"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition"
+          >
+            Hapus Config (Pakai Lokal)
+          </button>
+
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btnCancelFirebaseModal"
+              class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 transition"
+            >
+              Simpan &amp; Hubungkan
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SALIN LINK & PANDUAN SHARE -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full max-h-[90vh] overflow-y-auto custom-scroll p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Berbagi ke Pasangan
+          </span>
+          <h2 id="shareModalTitle" class="text-lg font-extrabold text-slate-900 mt-1">
+            Salin Link &amp; Panduan Share
+          </h2>
+        </div>
+        <button
+          type="button"
+          id="btnCloseShareModal"
+          class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+          aria-label="Tutup modal share"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <label for="shareUrlField" class="block text-xs font-bold text-slate-700">
+          Link Aplikasi &amp; Ruang Keluarga
+        </label>
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            id="shareUrlField"
+            readonly
+            class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-mono text-slate-800 outline-none"
+          />
+          <button
+            type="button"
+            id="btnCopyShareUrl"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shrink-0"
+          >
+            Salin Link
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 text-xs text-slate-700 space-y-2 leading-relaxed">
+        <p class="font-bold text-slate-900">Cara Share ke Pasangan Agar Otomatis Sinkron:</p>
+        <ol class="list-decimal list-inside space-y-1.5">
+          <li><strong>Upload / Deploy</strong> file HTML ini ke hosting web (misalnya Netlify Drop, Vercel, atau GitHub Pages) untuk mendapatkan link yang dapat diakses lewat browser HP.</li>
+          <li><strong>Atur Firebase Firestore</strong> lewat tombol <em>Pengaturan Firebase</em> dan gunakan <strong>Kode Ruang Keluarga</strong> yang sama di kedua HP (default: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-semibold">keluarga-dimas-hanifa</code>).</li>
+          <li><strong>Kirim link</strong> ke pasangan lewat WhatsApp. Pilih peran <strong>Bunda</strong> atau <strong>Ayah</strong> sebelum mengedit agar log aktivitas mencatat siapa yang mengubah data.</li>
+          <li>Jika belum memakai Firebase, gunakan <strong>Export JSON / Import JSON</strong> atau <strong>Salin TSV</strong> untuk memindahkan data ke Google Sheets/Excel.</li>
+        </ol>
+      </div>
+
+      <div class="flex justify-end">
+        <button
+          type="button"
+          id="btnCloseShareModalBottom"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition"
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * Kunci penyimpanan lokal di browser
+     */
+    const DATA_STORAGE_KEY = 'kembangkecil_store_v2';
+    const FIREBASE_STORAGE_KEY = 'kembangkecil_firebase_v2';
+    const DEFAULT_ROOM_CODE = 'keluarga-dimas-hanifa';
+
+    let weightChartInstance = null;
+    let heightChartInstance = null;
+    let firestoreDbInstance = null;
+    let firestoreUnsubscribe = null;
+    let isFirestoreLive = false;
+    let isRemoteSyncing = false;
+    let activeActivityFilter = 'Semua';
+
+    /**
+     * Profil default yang selalu terisi saat awal / reset / store kosong
+     */
+    function getDefaultProfile() {
+      return {
+        name: 'Adik Kecil',
+        birthDate: '',
+        gender: 'Belum dipilih',
+        note: 'Catatan pertumbuhan bulan 1–3',
+        activeEditor: 'Ayah',
+        roomCode: DEFAULT_ROOM_CODE,
+        lastUpdatedBy: 'Ayah',
+        lastUpdatedAt: '2026-11-01T08:00:00.000Z'
+      };
+    }
+
+    /**
+     * 3 Data pengukuran awal (1, 2, 3 bulan)
+     */
+    function getDefaultMeasurements() {
+      const baseTime = '2026-11-01T08:00:00.000Z';
+      return [
+        {
+          id: 'bln-1',
+          ageMonths: 1,
+          label: '1 bulan',
+          weightGrams: 2880,
+          heightCm: 47,
+          headCm: 33,
+          date: '',
+          note: 'Pengukuran bulan ke-1',
+          updatedBy: 'Ayah',
+          updatedAt: baseTime
+        },
+        {
+          id: 'bln-2',
+          ageMonths: 2,
+          label: '2 bulan',
+          weightGrams: 4100,
+          heightCm: 51,
+          headCm: null,
+          date: '',
+          note: 'Pengukuran bulan ke-2',
+          updatedBy: 'Ayah',
+          updatedAt: baseTime
+        },
+        {
+          id: 'bln-3',
+          ageMonths: 3,
+          label: '3 bulan',
+          weightGrams: 5005,
+          heightCm: 55,
+          headCm: null,
+          date: '',
+          note: 'Pengukuran bulan ke-3',
+          updatedBy: 'Ayah',
+          updatedAt: baseTime
+        }
+      ];
+    }
+
+    /**
+     * Log aktivitas awal untuk profil & pengukuran bulan 1–3
+     */
+    function getDefaultLogs() {
+      const baseTime = '2026-11-01T08:00:00.000Z';
+      return [
+        {
+          id: 'log-3',
+          timestamp: baseTime,
+          editor: 'Ayah',
+          category: 'Pengukuran',
+          message: 'Ayah mencatat pengukuran 3 bulan: BB 5.005 g (5,01 kg), PB 55 cm, LK kosong'
+        },
+        {
+          id: 'log-2',
+          timestamp: baseTime,
+          editor: 'Ayah',
+          category: 'Pengukuran',
+          message: 'Ayah mencatat pengukuran 2 bulan: BB 4.100 g (4,10 kg), PB 51 cm, LK kosong'
+        },
+        {
+          id: 'log-1',
+          timestamp: baseTime,
+          editor: 'Ayah',
+          category: 'Pengukuran',
+          message: 'Ayah mencatat pengukuran 1 bulan: BB 2.880 g (2,88 kg), PB 47 cm, LK 33 cm'
+        },
+        {
+          id: 'log-profil',
+          timestamp: baseTime,
+          editor: 'Ayah',
+          category: 'Profil',
+          message: 'Ayah mengatur profil "Adik Kecil" di ruang keluarga-dimas-hanifa'
+        }
+      ];
+    }
+
+    /**
+     * Membangun state lengkap default
+     */
+    function createDefaultStore() {
+      return {
+        profile: getDefaultProfile(),
+        measurements: getDefaultMeasurements(),
+        logs: getDefaultLogs()
+      };
+    }
+
+    /**
+     * Membersihkan kode ruang keluarga menjadi slug rapi
+     */
+    function sanitizeRoomSlug(raw) {
+      const cleaned = String(raw || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 64);
+      return cleaned || DEFAULT_ROOM_CODE;
+    }
+
+    function getUrlRoomOverride() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const r = params.get('room');
+        return r ? sanitizeRoomSlug(r) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    /**
+     * Menghidrasi & menormalisasi store sehingga TIDAK PERNAH kosong:
+     * jika profile kosong atau measurements kosong (`[]`), otomatis diisi data default.
+     */
+    function hydrateStore(raw) {
+      const fallback = createDefaultStore();
+      if (!raw || typeof raw !== 'object') {
+        return fallback;
+      }
+
+      const p = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
+      const urlRoom = getUrlRoomOverride();
+
+      const hasProfileName = typeof p.name === 'string' && p.name.trim().length > 0;
+      const hasLegacyNama = typeof p.namaBayi === 'string' && p.namaBayi.trim().length > 0;
+      const resolvedName = hasProfileName
+        ? p.name.trim()
+        : (hasLegacyNama ? p.namaBayi.trim() : fallback.profile.name);
+
+      const resolvedEditor = (typeof p.activeEditor === 'string' && p.activeEditor.trim())
+        ? p.activeEditor.trim()
+        : ((typeof raw.activeRole === 'string' && raw.activeRole.trim()) ? raw.activeRole.trim() : fallback.profile.activeEditor);
+
+      const resolvedRoom = sanitizeRoomSlug(urlRoom || p.roomCode || fallback.profile.roomCode);
+
+      const profile = {
+        name: resolvedName,
+        birthDate: typeof p.birthDate === 'string' ? p.birthDate : (typeof p.tanggalLahir === 'string' ? p.tanggalLahir : ''),
+        gender: (typeof p.gender === 'string' && p.gender.trim()) ? p.gender.trim() : ((typeof p.jenisKelamin === 'string' && p.jenisKelamin.trim()) ? p.jenisKelamin.trim() : 'Belum dipilih'),
+        note: (typeof p.note === 'string' && p.note.trim()) ? p.note.trim() : ((typeof p.catatan === 'string' && p.catatan.trim()) ? p.catatan.trim() : fallback.profile.note),
+        activeEditor: resolvedEditor,
+        roomCode: resolvedRoom,
+        lastUpdatedBy: (typeof p.lastUpdatedBy === 'string' && p.lastUpdatedBy.trim()) ? p.lastUpdatedBy.trim() : resolvedEditor,
+        lastUpdatedAt: p.lastUpdatedAt || fallback.profile.lastUpdatedAt
+      };
+
+      const rawList = Array.isArray(raw.measurements) ? raw.measurements : [];
+      const cleanedMeasurements = rawList
+        .filter((item) => item && (item.ageMonths !== undefined || item.bulan !== undefined))
+        .map((item, idx) => {
+          const ageRaw = item.ageMonths !== undefined ? item.ageMonths : item.bulan;
+          const ageMonths = Number(ageRaw);
+          const gramsRaw = item.weightGrams !== undefined ? item.weightGrams : item.bbGram;
+          const heightRaw = item.heightCm !== undefined ? item.heightCm : item.pbCm;
+          const headRaw = item.headCm !== undefined ? item.headCm : item.lkCm;
+
+          const weightGrams = Number(gramsRaw);
+          const heightCm = Number(heightRaw);
+          const headCm = (headRaw === null || headRaw === undefined || headRaw === '' || Number.isNaN(Number(headRaw)))
+            ? null
+            : Number(headRaw);
+
+          return {
+            id: item.id || `bln-${Number.isNaN(ageMonths) ? idx + 1 : ageMonths}-${idx}`,
+            ageMonths: Number.isNaN(ageMonths) ? idx + 1 : ageMonths,
+            label: (typeof item.label === 'string' && item.label.trim())
+              ? item.label.trim()
+              : `${Number.isNaN(ageMonths) ? idx + 1 : ageMonths} bulan`,
+            weightGrams: Number.isNaN(weightGrams) ? 0 : Math.round(weightGrams),
+            heightCm: Number.isNaN(heightCm) ? 0 : heightCm,
+            headCm,
+            date: typeof item.date === 'string' ? item.date : (typeof item.tanggal === 'string' ? item.tanggal : ''),
+            note: (typeof item.note === 'string' && item.note.trim())
+              ? item.note.trim()
+              : ((typeof item.catatan === 'string' && item.catatan.trim()) ? item.catatan.trim() : `Pengukuran bulan ke-${Number.isNaN(ageMonths) ? idx + 1 : ageMonths}`),
+            updatedBy: (typeof item.updatedBy === 'string' && item.updatedBy.trim())
+              ? item.updatedBy.trim()
+              : ((typeof item.lastEditedBy === 'string' && item.lastEditedBy.trim()) ? item.lastEditedBy.trim() : resolvedEditor),
+            updatedAt: item.updatedAt || item.lastEditedAt || fallback.profile.lastUpdatedAt
+          };
+        })
+        .sort((a, b) => Number(a.ageMonths) - Number(b.ageMonths));
+
+      // Jika array kosong setelah difilter, gunakan 3 pengukuran awal (1, 2, 3 bulan)
+      const measurements = cleanedMeasurements.length > 0 ? cleanedMeasurements : getDefaultMeasurements();
+
+      const rawLogs = Array.isArray(raw.logs) ? raw.logs : (Array.isArray(raw.activityLogs) ? raw.activityLogs : []);
+      const cleanedLogs = rawLogs
+        .filter((l) => l && (l.message || l.summary))
+        .map((l, idx) => ({
+          id: l.id || `log-${idx}-${Date.now()}`,
+          timestamp: l.timestamp || fallback.profile.lastUpdatedAt,
+          editor: (typeof l.editor === 'string' && l.editor.trim()) ? l.editor.trim() : resolvedEditor,
+          category: l.category || l.type || 'Aktivitas',
+          message: l.message || l.summary || ''
+        }));
+
+      const logs = cleanedLogs.length > 0 ? cleanedLogs : getDefaultLogs();
+
+      return {
+        profile,
+        measurements,
+        logs
+      };
+    }
+
+    // Inisialisasi store segera agar tidak pernah kosong saat load
+    let store = createDefaultStore();
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatIdNum(num, decimals = 0) {
+      if (num === null || num === undefined || Number.isNaN(Number(num))) return '-';
+      return Number(num).toLocaleString('id-ID', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function formatGramsToKg(grams) {
+      const kg = Number(grams) / 1000;
+      return `${kg.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg`;
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '-';
+      const parts = String(dateStr).split('-');
+      if (parts.length !== 3) return String(dateStr);
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (Number.isNaN(d.getTime())) return String(dateStr);
+      return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function formatClockDate(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr);
+      return d.toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function computeAgeSummary(birthDateStr, measurements) {
+      if (birthDateStr) {
+        const parts = String(birthDateStr).split('-');
+        if (parts.length === 3) {
+          const dob = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          const now = new Date();
+          if (!Number.isNaN(dob.getTime()) && dob <= now) {
+            let months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+            let days = now.getDate() - dob.getDate();
+            if (days < 0) {
+              months -= 1;
+              const prevLast = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+              days += prevLast;
+            }
+            if (months < 0) months = 0;
+            return `Usia ${months} bln ${days} hr`;
+          }
+        }
+      }
+      if (Array.isArray(measurements) && measurements.length > 0) {
+        const firstAge = measurements[0].ageMonths;
+        const lastAge = measurements[measurements.length - 1].ageMonths;
+        if (firstAge === lastAge) return `Usia ${lastAge} bulan`;
+        return `Usia ${firstAge}–${lastAge} bln (data awal)`;
+      }
+      return 'Usia belum diatur';
+    }
+
+    function showToast(message, tone = 'success') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const el = document.createElement('div');
+      const toneMap = {
+        success: 'bg-slate-900 text-white border-slate-700',
+        info: 'bg-teal-700 text-white border-teal-600',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      el.className = `toast-anim pointer-events-auto max-w-sm px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium ${toneMap[tone] || toneMap.success}`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    /**
+     * Menyimpan store ke localStorage dan (jika aktif) ke Firestore
+     */
+    function saveStore(nextStore, toastMsg = null, toastTone = 'success') {
+      store = hydrateStore(nextStore);
+      try {
+        localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(store));
+      } catch (err) {
+        console.error('Gagal menyimpan ke localStorage:', err);
+      }
+
+      renderAll();
+
+      if (toastMsg) {
+        showToast(toastMsg, toastTone);
+      }
+
+      if (!isRemoteSyncing && isFirestoreLive && firestoreDbInstance) {
+        pushStoreToFirestore(store);
+      }
+    }
+
+    /**
+     * Memuat store dari localStorage dengan hidrasi otomatis jika kosong
+     */
+    function loadStore() {
+      try {
+        const rawText = localStorage.getItem(DATA_STORAGE_KEY);
+        if (!rawText) {
+          const initial = createDefaultStore();
+          localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(initial));
+          return initial;
+        }
+        const parsed = JSON.parse(rawText);
+        const hydrated = hydrateStore(parsed);
+        localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(hydrated));
+        return hydrated;
+      } catch (err) {
+        console.error('Gagal membaca localStorage, memakai data awal:', err);
+        const initial = createDefaultStore();
+        try {
+          localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(initial));
+        } catch (e) {}
+        return initial;
+      }
+    }
+
+    function addLogEntry(editor, category, message) {
+      const cleanEditor = (editor || store.profile.activeEditor || 'Ayah').trim() || 'Ayah';
+      const entry = {
+        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: new Date().toISOString(),
+        editor: cleanEditor,
+        category,
+        message
+      };
+      store.logs = [entry, ...(store.logs || [])].slice(0, 200);
+    }
+
+    function getEnrichedMeasurements() {
+      const sorted = [...(store.measurements || [])].sort((a, b) => Number(a.ageMonths) - Number(b.ageMonths));
+      return sorted.map((item, index) => {
+        const prev = index > 0 ? sorted[index - 1] : null;
+        const deltaWeightGrams = prev ? Number(item.weightGrams) - Number(prev.weightGrams) : null;
+        const deltaHeightCm = prev ? Number((Number(item.heightCm) - Number(prev.heightCm)).toFixed(2)) : null;
+        return {
+          ...item,
+          label: item.label || `${item.ageMonths} bulan`,
+          deltaWeightGrams,
+          deltaHeightCm
+        };
+      });
+    }
+
+    /**
+     * Mengisi seluruh field input profil & header agar langsung terlihat terisi
+     */
+    function renderHeaderAndProfile() {
+      const p = store.profile;
+      const activeRole = p.activeEditor || 'Ayah';
+      const roomSlug = sanitizeRoomSlug(p.roomCode);
+
+      // Isi langsung field input profil jika tidak sedang diketik
+      const nameEl = document.getElementById('profileNameInput');
+      if (nameEl && document.activeElement !== nameEl) nameEl.value = p.name || 'Adik Kecil';
+
+      const dobEl = document.getElementById('profileBirthDateInput');
+      if (dobEl && document.activeElement !== dobEl) dobEl.value = p.birthDate || '';
+
+      const genderEl = document.getElementById('profileGenderSelect');
+      if (genderEl && document.activeElement !== genderEl) genderEl.value = p.gender || 'Belum dipilih';
+
+      const noteEl = document.getElementById('profileNoteInput');
+      if (noteEl && document.activeElement !== noteEl) noteEl.value = p.note || 'Catatan pertumbuhan bulan 1–3';
+
+      const editorEl = document.getElementById('profileEditorInput');
+      if (editorEl && document.activeElement !== editorEl) editorEl.value = activeRole;
+
+      // Badge peran aktif
+      const roleBadge = document.getElementById('roleBadge');
+      if (roleBadge) {
+        roleBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Peran Aktif: ${escapeHtml(activeRole)}`;
+      }
+
+      // Highlight tombol cepat Ayah / Bunda
+      document.querySelectorAll('.quick-editor-btn').forEach((btn) => {
+        const btnRole = btn.getAttribute('data-quick-editor');
+        const isSelected = btnRole && btnRole.toLowerCase() === activeRole.toLowerCase();
+        btn.className = isSelected
+          ? 'quick-editor-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-600 text-white shadow-2xs transition'
+          : 'quick-editor-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+
+      document.getElementById('summaryBabyName').textContent = p.name || 'Adik Kecil';
+      document.getElementById('summaryBabyAge').textContent = computeAgeSummary(p.birthDate, store.measurements);
+      document.getElementById('summaryLastEdit').textContent = `Diperbarui oleh ${p.lastUpdatedBy || activeRole}`;
+      document.getElementById('summaryRoomCode').textContent = `Ruang: ${roomSlug}`;
+    }
+
+    /**
+     * Render 3 Kartu KPI (Berat Badan, Panjang Badan, Lingkar Kepala)
+     */
+    function renderKpiCards(enriched) {
+      const latest = enriched[enriched.length - 1];
+
+      // 1. Berat Badan
+      document.getElementById('kpiBbAgeTag').textContent = latest ? `${latest.ageMonths} bulan` : '3 bulan';
+      document.getElementById('kpiBbKgValue').textContent = latest ? formatGramsToKg(latest.weightGrams) : '5,01 kg';
+      document.getElementById('kpiBbGramValue').textContent = latest ? `(${formatIdNum(latest.weightGrams)} g)` : '(5.005 g)';
+
+      const bbDiffEl = document.getElementById('kpiBbDiffTag');
+      if (!latest || latest.deltaWeightGrams === null) {
+        bbDiffEl.className = 'mt-3 inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600';
+        bbDiffEl.textContent = 'Pengukuran awal';
+      } else {
+        const sign = latest.deltaWeightGrams >= 0 ? '+' : '';
+        bbDiffEl.className = latest.deltaWeightGrams >= 0
+          ? 'mt-3 inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700'
+          : 'mt-3 inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700';
+        bbDiffEl.textContent = `${sign}${formatIdNum(latest.deltaWeightGrams)} g dari bulan lalu`;
+      }
+
+      // 2. Panjang Badan
+      document.getElementById('kpiPbAgeTag').textContent = latest ? `${latest.ageMonths} bulan` : '3 bulan';
+      const pbDec = latest && Number(latest.heightCm) % 1 !== 0 ? 1 : 0;
+      document.getElementById('kpiPbCmValue').textContent = latest ? `${formatIdNum(latest.heightCm, pbDec)} cm` : '55 cm';
+
+      const pbDiffEl = document.getElementById('kpiPbDiffTag');
+      if (!latest || latest.deltaHeightCm === null) {
+        pbDiffEl.className = 'mt-3 inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600';
+        pbDiffEl.textContent = 'Pengukuran awal';
+      } else {
+        const signPb = latest.deltaHeightCm >= 0 ? '+' : '';
+        const pbDiffDec = Math.abs(latest.deltaHeightCm) % 1 !== 0 ? 1 : 0;
+        pbDiffEl.className = latest.deltaHeightCm >= 0
+          ? 'mt-3 inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700'
+          : 'mt-3 inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700';
+        pbDiffEl.textContent = `${signPb}${formatIdNum(latest.deltaHeightCm, pbDiffDec)} cm dari bulan lalu`;
+      }
+
+      // 3. Lingkar Kepala
+      const lkRecords = enriched.filter((r) => r.headCm !== null && r.headCm !== undefined && !Number.isNaN(Number(r.headCm)));
+      const latestLk = lkRecords.length > 0 ? lkRecords[lkRecords.length - 1] : null;
+      const lkNoteEl = document.getElementById('kpiLkNoteTag');
+
+      if (!latestLk) {
+        document.getElementById('kpiLkAgeTag').textContent = 'Kosong';
+        document.getElementById('kpiLkCmValue').textContent = '- cm';
+        document.getElementById('kpiLkSubTag').textContent = 'Belum terisi';
+        lkNoteEl.className = 'mt-3 inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600';
+        lkNoteEl.textContent = 'Opsional saat pengukuran';
+      } else {
+        const lkDec = Number(latestLk.headCm) % 1 !== 0 ? 1 : 0;
+        document.getElementById('kpiLkAgeTag').textContent = `${latestLk.ageMonths} bulan`;
+        document.getElementById('kpiLkCmValue').textContent = `${formatIdNum(latestLk.headCm, lkDec)} cm`;
+        document.getElementById('kpiLkSubTag').textContent = `Tercatat di ${latestLk.ageMonths} bulan`;
+
+        if (latest && (latest.headCm === null || latest.headCm === undefined)) {
+          lkNoteEl.className = 'mt-3 inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700';
+          lkNoteEl.textContent = `LK bulan 2 & 3 belum diisi`;
+        } else {
+          lkNoteEl.className = 'mt-3 inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700';
+          lkNoteEl.textContent = `Terbaru pada ${latestLk.ageMonths} bulan`;
+        }
+      }
+    }
+
+    /**
+     * Render 2 Grafik Chart.js: Berat Badan (kg) dan Panjang Badan (cm)
+     */
+    function renderCharts(enriched) {
+      if (typeof Chart === 'undefined') return;
+
+      const labels = enriched.map((r) => `${r.ageMonths} bulan`);
+      const bbKgSeries = enriched.map((r) => Number((Number(r.weightGrams) / 1000).toFixed(2)));
+      const pbCmSeries = enriched.map((r) => Number(r.heightCm));
+
+      const weightCanvas = document.getElementById('weightChartCanvas');
+      if (weightCanvas) {
+        if (weightChartInstance) {
+          weightChartInstance.destroy();
+        }
+        weightChartInstance = new Chart(weightCanvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Berat Badan (kg)',
+                data: bbKgSeries,
+                borderColor: '#0d9488',
+                backgroundColor: 'rgba(13, 148, 136, 0.14)',
+                borderWidth: 3,
+                pointRadius: 5,
+                pointHoverRadius: 7,
+                pointBackgroundColor: '#0d9488',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                tension: 0.3,
+                fill: true
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0f172a',
+                callbacks: {
+                  label: (ctx) => {
+                    const val = ctx.parsed.y;
+                    const g = Math.round(val * 1000);
+                    return ` Berat Badan: ${val.toLocaleString('id-ID', { minimumFractionDigits: 2 })} kg (${formatIdNum(g)} g)`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: '#475569', font: { family: 'Inter', weight: '600', size: 12 } }
+              },
+              y: {
+                ticks: {
+                  color: '#0f766e',
+                  callback: (v) => `${v} kg`
+                },
+                grid: { color: '#f1f5f9' }
+              }
+            }
+          }
+        });
+      }
+
+      const heightCanvas = document.getElementById('heightChartCanvas');
+      if (heightCanvas) {
+        if (heightChartInstance) {
+          heightChartInstance.destroy();
+        }
+        heightChartInstance = new Chart(heightCanvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Panjang Badan (cm)',
+                data: pbCmSeries,
+                borderColor: '#d97706',
+                backgroundColor: 'rgba(217, 119, 6, 0.14)',
+                borderWidth: 3,
+                pointRadius: 5,
+                pointHoverRadius: 7,
+                pointBackgroundColor: '#d97706',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                tension: 0.3,
+                fill: true
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0f172a',
+                callbacks: {
+                  label: (ctx) => ` Panjang Badan: ${ctx.parsed.y.toLocaleString('id-ID')} cm`
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: '#475569', font: { family: 'Inter', weight: '600', size: 12 } }
+              },
+              y: {
+                ticks: {
+                  color: '#b45309',
+                  callback: (v) => `${v} cm`
+                },
+                grid: { color: '#f1f5f9' }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    /**
+     * Render Tabel Riwayat Pengukuran
+     */
+    function renderHistoryTable(enriched) {
+      const tbody = document.getElementById('historyTableBody');
+      if (!tbody) return;
+
+      tbody.innerHTML = enriched.map((row) => {
+        const bbKgStr = (Number(row.weightGrams) / 1000).toLocaleString('id-ID', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+
+        let bbGainHtml = `<span class="text-xs text-slate-400">-</span>`;
+        if (row.deltaWeightGrams !== null) {
+          const sign = row.deltaWeightGrams >= 0 ? '+' : '';
+          const cls = row.deltaWeightGrams >= 0
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+            : 'bg-rose-50 text-rose-700 border-rose-200/70';
+          bbGainHtml = `<span class="inline-block px-2 py-0.5 rounded-md border text-xs font-semibold ${cls}">${sign}${formatIdNum(row.deltaWeightGrams)} g</span>`;
+        }
+
+        let pbGainHtml = `<span class="text-xs text-slate-400">-</span>`;
+        if (row.deltaHeightCm !== null) {
+          const signPb = row.deltaHeightCm >= 0 ? '+' : '';
+          const clsPb = row.deltaHeightCm >= 0
+            ? 'bg-amber-50 text-amber-700 border-amber-200/70'
+            : 'bg-rose-50 text-rose-700 border-rose-200/70';
+          const pbGainDec = Math.abs(row.deltaHeightCm) % 1 !== 0 ? 1 : 0;
+          pbGainHtml = `<span class="inline-block px-2 py-0.5 rounded-md border text-xs font-semibold ${clsPb}">${signPb}${formatIdNum(row.deltaHeightCm, pbGainDec)} cm</span>`;
+        }
+
+        const pbDec = Number(row.heightCm) % 1 !== 0 ? 1 : 0;
+        const pbStr = formatIdNum(row.heightCm, pbDec);
+
+        const lkHtml = (row.headCm === null || row.headCm === undefined || Number.isNaN(Number(row.headCm)))
+          ? `<span class="text-slate-400 font-medium">-</span>`
+          : `<span class="font-semibold text-indigo-700">${formatIdNum(row.headCm, Number(row.headCm) % 1 !== 0 ? 1 : 0)} cm</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(row.label || `${row.ageMonths} bulan`)}</td>
+            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${escapeHtml(formatShortDate(row.date))}</td>
+            <td class="px-4 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">${formatIdNum(row.weightGrams)}</td>
+            <td class="px-4 py-3 text-right font-semibold text-teal-700 whitespace-nowrap">${bbKgStr}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">${bbGainHtml}</td>
+            <td class="px-4 py-3 text-right font-medium text-slate-800 whitespace-nowrap">${pbStr}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">${pbGainHtml}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">${lkHtml}</td>
+            <td class="px-4 py-3 text-slate-600 max-w-xs truncate" title="${escapeHtml(row.note || '')}">${escapeHtml(row.note || '-')}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <div class="text-xs leading-snug">
+                <span class="font-bold text-slate-800">${escapeHtml(row.updatedBy || 'Ayah')}</span>
+                <div class="text-[11px] text-slate-400">${escapeHtml(formatClockDate(row.updatedAt))}</div>
+              </div>
+            </td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-action="edit"
+                  data-id="${escapeHtml(row.id)}"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 transition"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  data-action="delete"
+                  data-id="${escapeHtml(row.id)}"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 transition"
+                >
+                  Hapus
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Render Log Aktivitas ("Siapa Mengubah Apa") dengan filter Semua / Ayah / Bunda
+     */
+    function renderActivityLogs() {
+      const container = document.getElementById('activityLogContainer');
+      const countPill = document.getElementById('activityCountPill');
+      if (!container || !countPill) return;
+
+      document.querySelectorAll('.log-filter-btn').forEach((btn) => {
+        const fName = btn.getAttribute('data-log-filter');
+        const active = fName === activeActivityFilter;
+        btn.className = active
+          ? 'log-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-600 text-white shadow-2xs transition'
+          : 'log-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+
+      const logs = store.logs || [];
+      const filtered = activeActivityFilter === 'Semua'
+        ? logs
+        : logs.filter((l) => (l.editor || '').trim().toLowerCase() === activeActivityFilter.toLowerCase());
+
+      countPill.textContent = `${filtered.length} catatan`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="p-6 text-center text-xs sm:text-sm text-slate-500">
+            Belum ada catatan aktivitas untuk "${escapeHtml(activeActivityFilter)}".
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((item) => {
+        const badgeTone = item.category === 'Profil'
+          ? 'bg-indigo-50 text-indigo-700 border-indigo-200/70'
+          : item.category === 'Hapus'
+            ? 'bg-rose-50 text-rose-700 border-rose-200/70'
+            : 'bg-teal-50 text-teal-700 border-teal-200/70';
+
+        return `
+          <div class="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-white hover:bg-slate-50/60 transition">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="mt-0.5 shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-md border ${badgeTone}">
+                ${escapeHtml(item.category || 'Aktivitas')}
+              </span>
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-medium text-slate-800 break-words">
+                  ${escapeHtml(item.message)}
+                </p>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                  Oleh: <strong class="text-slate-700">${escapeHtml(item.editor || 'Ayah')}</strong>
+                </p>
+              </div>
+            </div>
+            <span class="text-[11px] font-medium text-slate-400 shrink-0 self-start sm:self-center">
+              ${escapeHtml(formatClockDate(item.timestamp))}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      const enriched = getEnrichedMeasurements();
+      renderHeaderAndProfile();
+      renderKpiCards(enriched);
+      renderCharts(enriched);
+      renderHistoryTable(enriched);
+      renderActivityLogs();
+      updateCloudStatusBadge();
+    }
+
+    /**
+     * Memuat ulang / reset ke data awal (1–3 bulan) secara instan
+     */
+    function loadSeedDataNow() {
+      const editor = document.getElementById('profileEditorInput').value.trim()
+        || document.getElementById('mUpdatedByInput').value.trim()
+        || store.profile.activeEditor
+        || 'Ayah';
+
+      const fresh = createDefaultStore();
+      fresh.profile.activeEditor = editor;
+      fresh.profile.lastUpdatedBy = editor;
+      fresh.profile.lastUpdatedAt = new Date().toISOString();
+      fresh.logs = [
+        {
+          id: `log-seed-load-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          editor,
+          category: 'Profil',
+          message: `${editor} memuat data awal (Adik Kecil, usia 1–3 bulan)`
+        },
+        ...fresh.logs
+      ];
+
+      saveStore(fresh, 'Data awal (1–3 bulan) berhasil dimuat dan ditampilkan!');
+      resetMeasurementForm();
+    }
+
+    /**
+     * Simpan Profil Bayi
+     */
+    function handleProfileSave(event) {
+      if (event) event.preventDefault();
+
+      const errBox = document.getElementById('profileErrorBox');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+
+      const name = document.getElementById('profileNameInput').value.trim();
+      const birthDate = document.getElementById('profileBirthDateInput').value.trim();
+      const gender = document.getElementById('profileGenderSelect').value.trim() || 'Belum dipilih';
+      const note = document.getElementById('profileNoteInput').value.trim();
+      const editor = document.getElementById('profileEditorInput').value.trim() || store.profile.activeEditor || 'Ayah';
+
+      if (!name) {
+        errBox.textContent = 'Nama bayi tidak boleh kosong.';
+        errBox.classList.remove('hidden');
+        document.getElementById('profileNameInput').focus();
+        return;
+      }
+
+      const prev = store.profile;
+      const changes = [];
+      if ((prev.name || '') !== name) changes.push(`Nama dari "${prev.name || '-'}" menjadi "${name}"`);
+      if ((prev.birthDate || '') !== birthDate) changes.push(`Tanggal lahir dari "${prev.birthDate || '-'}" menjadi "${birthDate || '-'}"`);
+      if ((prev.gender || '') !== gender) changes.push(`Jenis kelamin dari "${prev.gender || '-'}" menjadi "${gender}"`);
+      if ((prev.note || '') !== note) changes.push(`Catatan menjadi "${note || '-'}"`);
+
+      store.profile = {
+        ...prev,
+        name,
+        birthDate,
+        gender,
+        note,
+        activeEditor: editor,
+        lastUpdatedBy: editor,
+        lastUpdatedAt: new Date().toISOString()
+      };
+
+      const logMsg = changes.length > 0
+        ? `${editor} mengubah profil: ${changes.join(', ')}`
+        : `${editor} memperbarui profil bayi (${name})`;
+
+      addLogEntry(editor, 'Profil', logMsg);
+      saveStore(store, `Profil ${name} tersimpan oleh ${editor}.`);
+    }
+
+    function updateWeightKgHint() {
+      const g = parseFloat(document.getElementById('mWeightGramsInput').value);
+      const hint = document.getElementById('mWeightKgHint');
+      if (!g || Number.isNaN(g) || g <= 0) {
+        hint.textContent = '≈ 0,00 kg';
+        return;
+      }
+      hint.textContent = `≈ ${formatGramsToKg(g)}`;
+    }
+
+    function resetMeasurementForm() {
+      document.getElementById('editingMeasurementId').value = '';
+      document.getElementById('measurementForm').reset();
+
+      const maxAge = store.measurements.length > 0
+        ? Math.max(...store.measurements.map((m) => Number(m.ageMonths)))
+        : 3;
+
+      document.getElementById('mAgeMonthsInput').value = maxAge + 1;
+      document.getElementById('mDateInput').value = '';
+      document.getElementById('mUpdatedByInput').value = store.profile.activeEditor || 'Ayah';
+
+      updateWeightKgHint();
+      document.getElementById('measurementFormTitle').textContent = 'Tambah / Edit Pengukuran Bulanan';
+      document.getElementById('measurementSubmitText').textContent = 'Simpan Data Pengukuran';
+      document.getElementById('btnCancelEditMeasurement').classList.add('hidden');
+
+      const errBox = document.getElementById('measurementErrorBox');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+    }
+
+    function startEditMeasurement(id) {
+      const target = (store.measurements || []).find((m) => m.id === id);
+      if (!target) return;
+
+      document.getElementById('editingMeasurementId').value = target.id;
+      document.getElementById('mAgeMonthsInput').value = target.ageMonths;
+      document.getElementById('mDateInput').value = target.date || '';
+      document.getElementById('mWeightGramsInput').value = target.weightGrams;
+      document.getElementById('mHeightCmInput').value = target.heightCm;
+      document.getElementById('mHeadCmInput').value = (target.headCm === null || target.headCm === undefined) ? '' : target.headCm;
+      document.getElementById('mNoteInput').value = target.note || '';
+      document.getElementById('mUpdatedByInput').value = store.profile.activeEditor || target.updatedBy || 'Ayah';
+
+      updateWeightKgHint();
+      document.getElementById('measurementFormTitle').textContent = `Edit Pengukuran — ${target.ageMonths} Bulan`;
+      document.getElementById('measurementSubmitText').textContent = 'Perbarui Data Pengukuran';
+      document.getElementById('btnCancelEditMeasurement').classList.remove('hidden');
+
+      const errBox = document.getElementById('measurementErrorBox');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+
+      document.getElementById('measurementFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function deleteMeasurement(id) {
+      const target = (store.measurements || []).find((m) => m.id === id);
+      if (!target) return;
+
+      const editor = document.getElementById('mUpdatedByInput').value.trim() || store.profile.activeEditor || 'Ayah';
+      store.profile.activeEditor = editor;
+      store.profile.lastUpdatedBy = editor;
+      store.profile.lastUpdatedAt = new Date().toISOString();
+
+      store.measurements = (store.measurements || []).filter((m) => m.id !== id);
+      addLogEntry(
+        editor,
+        'Hapus',
+        `${editor} menghapus data ${target.ageMonths} bulan (BB ${formatIdNum(target.weightGrams)} g, PB ${target.heightCm} cm)`
+      );
+
+      if (document.getElementById('editingMeasurementId').value === id) {
+        resetMeasurementForm();
+      }
+
+      saveStore(store, `Data ${target.ageMonths} bulan dihapus oleh ${editor}.`, 'warning');
+    }
+
+    function handleMeasurementSubmit(event) {
+      event.preventDefault();
+      const errBox = document.getElementById('measurementErrorBox');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+
+      const editId = document.getElementById('editingMeasurementId').value.trim();
+      const ageRaw = document.getElementById('mAgeMonthsInput').value.trim();
+      const dateVal = document.getElementById('mDateInput').value.trim();
+      const gramsRaw = document.getElementById('mWeightGramsInput').value.trim();
+      const heightRaw = document.getElementById('mHeightCmInput').value.trim();
+      const headRaw = document.getElementById('mHeadCmInput').value.trim();
+      const noteVal = document.getElementById('mNoteInput').value.trim();
+      const editor = document.getElementById('mUpdatedByInput').value.trim() || store.profile.activeEditor || 'Ayah';
+
+      const ageMonths = Number(ageRaw);
+      const weightGrams = Number(gramsRaw);
+      const heightCm = Number(heightRaw);
+      const headCm = headRaw === '' ? null : Number(headRaw);
+
+      if (ageRaw === '' || Number.isNaN(ageMonths) || ageMonths < 0 || ageMonths > 60) {
+        errBox.textContent = 'Masukkan usia (bulan) yang valid antara 0 sampai 60.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (gramsRaw === '' || Number.isNaN(weightGrams) || weightGrams < 500 || weightGrams > 50000) {
+        errBox.textContent = 'Masukkan berat badan (gram) yang valid antara 500 – 50.000 g.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (heightRaw === '' || Number.isNaN(heightCm) || heightCm < 25 || heightCm > 150) {
+        errBox.textContent = 'Masukkan panjang badan (cm) yang valid antara 25 – 150 cm.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (headCm !== null && (Number.isNaN(headCm) || headCm < 20 || headCm > 70)) {
+        errBox.textContent = 'Lingkar kepala (jika diisi) harus antara 20 – 70 cm.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const nowStr = new Date().toISOString();
+      store.profile.activeEditor = editor;
+      store.profile.lastUpdatedBy = editor;
+      store.profile.lastUpdatedAt = nowStr;
+
+      let list = [...(store.measurements || [])];
+
+      if (editId) {
+        const dup = list.find((m) => Number(m.ageMonths) === ageMonths && m.id !== editId);
+        if (dup) {
+          errBox.textContent = `Data untuk ${ageMonths} bulan sudah ada. Gunakan usia lain atau edit baris tersebut.`;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        list = list.map((m) => {
+          if (m.id === editId) {
+            return {
+              ...m,
+              ageMonths,
+              label: `${ageMonths} bulan`,
+              date: dateVal,
+              weightGrams: Math.round(weightGrams),
+              heightCm,
+              headCm,
+              note: noteVal || `Pengukuran bulan ke-${ageMonths}`,
+              updatedBy: editor,
+              updatedAt: nowStr
+            };
+          }
+          return m;
+        });
+        store.measurements = list;
+        addLogEntry(
+          editor,
+          'Edit',
+          `${editor} memperbarui data ${ageMonths} bulan: BB ${formatIdNum(Math.round(weightGrams))} g, PB ${heightCm} cm, LK ${headCm !== null ? `${headCm} cm` : 'kosong'}`
+        );
+        saveStore(store, `Pengukuran ${ageMonths} bulan diperbarui oleh ${editor}.`);
+      } else {
+        const existingIndex = list.findIndex((m) => Number(m.ageMonths) === ageMonths);
+        if (existingIndex >= 0) {
+          list[existingIndex] = {
+            ...list[existingIndex],
+            ageMonths,
+            label: `${ageMonths} bulan`,
+            date: dateVal || list[existingIndex].date,
+            weightGrams: Math.round(weightGrams),
+            heightCm,
+            headCm,
+            note: noteVal || list[existingIndex].note,
+            updatedBy: editor,
+            updatedAt: nowStr
+          };
+          store.measurements = list;
+          addLogEntry(
+            editor,
+            'Edit',
+            `${editor} mengubah data ${ageMonths} bulan: BB ${formatIdNum(Math.round(weightGrams))} g, PB ${heightCm} cm`
+          );
+          saveStore(store, `Pengukuran ${ageMonths} bulan diperbarui oleh ${editor}.`, 'info');
+        } else {
+          const newEntry = {
+            id: `bln-${ageMonths}-${Date.now()}`,
+            ageMonths,
+            label: `${ageMonths} bulan`,
+            date: dateVal,
+            weightGrams: Math.round(weightGrams),
+            heightCm,
+            headCm,
+            note: noteVal || `Pengukuran bulan ke-${ageMonths}`,
+            updatedBy: editor,
+            updatedAt: nowStr
+          };
+          list.push(newEntry);
+          store.measurements = list;
+          addLogEntry(
+            editor,
+            'Pengukuran',
+            `${editor} mencatat pengukuran ${ageMonths} bulan: BB ${formatIdNum(newEntry.weightGrams)} g (${formatGramsToKg(newEntry.weightGrams)}), PB ${heightCm} cm, LK ${headCm !== null ? `${headCm} cm` : 'kosong'}`
+          );
+          saveStore(store, `Pengukuran ${ageMonths} bulan ditambahkan oleh ${editor}.`);
+        }
+      }
+
+      resetMeasurementForm();
+    }
+
+    /**
+     * Export CSV, Salin TSV, Export JSON, Import JSON
+     */
+    function handleExportCsv() {
+      const enriched = getEnrichedMeasurements();
+      const p = store.profile;
+
+      const esc = (v) => {
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+
+      const rows = [
+        ['Profil Bayi', p.name || 'Adik Kecil', 'Tanggal Lahir', p.birthDate || '-', 'Jenis Kelamin', p.gender || '-', 'Catatan', p.note || '-'].map(esc).join(','),
+        '',
+        ['Usia', 'Tanggal Ukur', 'BB (gram)', 'BB (kg)', 'Kenaikan BB (gram)', 'PB (cm)', 'Kenaikan PB (cm)', 'LK (cm)', 'Catatan', 'Diubah Oleh'].map(esc).join(',')
+      ];
+
+      enriched.forEach((r) => {
+        const kgStr = (Number(r.weightGrams) / 1000).toFixed(2);
+        rows.push([
+          r.label || `${r.ageMonths} bulan`,
+          r.date || '',
+          r.weightGrams,
+          kgStr,
+          r.deltaWeightGrams === null ? '' : r.deltaWeightGrams,
+          r.heightCm,
+          r.deltaHeightCm === null ? '' : r.deltaHeightCm,
+          (r.headCm === null || r.headCm === undefined) ? '' : r.headCm,
+          r.note || '',
+          r.updatedBy || 'Ayah'
+        ].map(esc).join(','));
+      });
+
+      const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kembangkecil-${sanitizeRoomSlug(p.name || 'adik-kecil')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('File CSV berhasil diunduh.');
+    }
+
+    function handleCopyTsv() {
+      const enriched = getEnrichedMeasurements();
+      const p = store.profile;
+      const lines = [
+        ['Profil Bayi', p.name || 'Adik Kecil', 'Tanggal Lahir', p.birthDate || '-', 'Jenis Kelamin', p.gender || '-', 'Catatan', p.note || '-'].join('\t'),
+        '',
+        ['Usia', 'Tanggal Ukur', 'BB (gram)', 'BB (kg)', 'Kenaikan BB (gram)', 'PB (cm)', 'Kenaikan PB (cm)', 'LK (cm)', 'Catatan', 'Diubah Oleh'].join('\t')
+      ];
+
+      enriched.forEach((r) => {
+        const kgStr = (Number(r.weightGrams) / 1000).toFixed(2).replace('.', ',');
+        lines.push([
+          r.label || `${r.ageMonths} bulan`,
+          r.date || '',
+          r.weightGrams,
+          kgStr,
+          r.deltaWeightGrams === null ? '' : r.deltaWeightGrams,
+          r.heightCm,
+          r.deltaHeightCm === null ? '' : r.deltaHeightCm,
+          (r.headCm === null || r.headCm === undefined) ? '' : r.headCm,
+          String(r.note || '').replace(/\t|\r?\n/g, ' '),
+          r.updatedBy || 'Ayah'
+        ].join('\t'));
+      });
+
+      copyTextSafe(lines.join('\n'), 'TSV disalin! Siap di-paste ke Google Sheets atau Excel.');
+    }
+
+    function handleExportJson() {
+      const payload = {
+        app: 'KembangKecil',
+        exportedAt: new Date().toISOString(),
+        data: hydrateStore(store)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kembangkecil-data-${sanitizeRoomSlug(store.profile.roomCode)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('File JSON berhasil diunduh.');
+    }
+
+    function handleImportJson(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(String(e.target.result || '{}'));
+          const candidate = parsed && parsed.data ? parsed.data : parsed;
+          const hydrated = hydrateStore(candidate);
+          const editor = store.profile.activeEditor || 'Ayah';
+          addLogEntry(editor, 'Import', `${editor} mengimpor data JSON (${hydrated.measurements.length} data pengukuran)`);
+          saveStore(hydrated, 'Data JSON berhasil diimpor!');
+          resetMeasurementForm();
+        } catch (err) {
+          console.error('Gagal mengimpor JSON:', err);
+          showToast('File JSON tidak valid.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function copyTextSafe(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (e) {
+        copied = false;
+      }
+      document.body.removeChild(ta);
+
+      if (copied) {
+        showToast(successMsg);
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast(successMsg),
+          () => showToast('Gagal menyalin otomatis. Salin manual jika perlu.', 'warning')
+        );
+      } else {
+        showToast('Salin manual dari kolom teks.', 'warning');
+      }
+    }
+
+    /**
+     * Pengaturan Firebase Firestore (JSON atau Objek JS) + Sinkronisasi Real-Time
+     */
+    function parseConfigFlexible(rawText) {
+      const trimmed = String(rawText || '').trim();
+      if (!trimmed) return null;
+
+      try {
+        const jsonObj = JSON.parse(trimmed);
+        if (jsonObj && typeof jsonObj === 'object' && jsonObj.apiKey && jsonObj.projectId) {
+          return jsonObj;
+        }
+      } catch (e) {}
+
+      let cleaned = trimmed
+        .replace(/^(?:const|let|var)\s+firebaseConfig\s*=\s*/i, '')
+        .replace(/^firebaseConfig\s*=\s*/i, '')
+        .replace(/;\s*$/, '');
+
+      cleaned = cleaned.replace(/([{,]\s*)([A-Za-z0-9_]+)\s*:/g, '$1"$2":');
+      cleaned = cleaned.replace(/:\s*'([^']*)'/g, ':"$1"');
+      cleaned = cleaned.replace(/,\s*([}\]])/g, '$1');
+
+      const obj = JSON.parse(cleaned);
+      if (!obj || typeof obj !== 'object' || !obj.apiKey || !obj.projectId) {
+        throw new Error('Config harus memiliki minimal apiKey dan projectId.');
+      }
+      return obj;
+    }
+
+    function loadSavedFirebaseSettings() {
+      let cfgObj = null;
+      let rawText = '';
+      let roomCode = store.profile.roomCode || DEFAULT_ROOM_CODE;
+
+      try {
+        const raw = localStorage.getItem(FIREBASE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            cfgObj = parsed.config || null;
+            rawText = typeof parsed.rawText === 'string' ? parsed.rawText : (cfgObj ? JSON.stringify(cfgObj, null, 2) : '');
+            if (parsed.roomCode) roomCode = sanitizeRoomSlug(parsed.roomCode);
+          }
+        }
+      } catch (e) {}
+
+      return { config: cfgObj, rawText, roomCode };
+    }
+
+    function saveFirebaseSettings(cfgObj, rawText, roomCode) {
+      const cleanRoom = sanitizeRoomSlug(roomCode);
+      store.profile.roomCode = cleanRoom;
+      try {
+        localStorage.setItem(FIREBASE_STORAGE_KEY, JSON.stringify({
+          config: cfgObj || null,
+          rawText: rawText || '',
+          roomCode: cleanRoom
+        }));
+        localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(store));
+      } catch (e) {}
+    }
+
+    function updateCloudStatusBadge(override = null) {
+      const badge = document.getElementById('cloudStatusBadge');
+      const dot = document.getElementById('cloudStatusDot');
+      const label = document.getElementById('cloudStatusLabel');
+      const footerEl = document.getElementById('footerStatusText');
+      if (!badge || !dot || !label) return;
+
+      const mode = override || (isFirestoreLive ? 'live' : 'local');
+      if (mode === 'live') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        label.textContent = `Firestore Real-Time (${sanitizeRoomSlug(store.profile.roomCode)})`;
+        if (footerEl) {
+          footerEl.innerHTML = `<strong>KembangKecil</strong> — Tersinkronisasi real-time lewat Firebase Firestore (Ruang: <strong>${escapeHtml(sanitizeRoomSlug(store.profile.roomCode))}</strong>) &amp; localStorage.`;
+        }
+      } else if (mode === 'connecting') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200';
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-500';
+        label.textContent = 'Menghubungkan Firestore...';
+      } else if (mode === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        label.textContent = 'Error Cloud • Mode Lokal (localStorage)';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = 'Mode Lokal (localStorage)';
+        if (footerEl) {
+          footerEl.innerHTML = '<strong>KembangKecil</strong> — Mode Lokal (<strong>localStorage</strong>) aktif. Atur Firebase Firestore untuk sinkronisasi otomatis antar HP.';
+        }
+      }
+    }
+
+    function getFirestoreRoomDoc() {
+      if (!firestoreDbInstance) return null;
+      const room = sanitizeRoomSlug(store.profile.roomCode);
+      return firestoreDbInstance.collection('kembangkecil_rooms').doc(room);
+    }
+
+    function pushStoreToFirestore(currentStore) {
+      const docRef = getFirestoreRoomDoc();
+      if (!docRef) return;
+      docRef.set({
+        ...hydrateStore(currentStore),
+        syncedAt: new Date().toISOString()
+      }).catch((err) => {
+        console.error('Gagal sinkronisasi ke Firestore:', err);
+        showToast('Tersimpan lokal, namun sinkronisasi Firestore gagal.', 'warning');
+      });
+    }
+
+    function connectFirestoreIfConfigured(notifyUser = false) {
+      if (firestoreUnsubscribe) {
+        firestoreUnsubscribe();
+        firestoreUnsubscribe = null;
+      }
+
+      const saved = loadSavedFirebaseSettings();
+      if (!saved.config || !saved.config.apiKey || !saved.config.projectId) {
+        isFirestoreLive = false;
+        firestoreDbInstance = null;
+        updateCloudStatusBadge('local');
+        return;
+      }
+
+      if (typeof firebase === 'undefined' || !firebase.firestore) {
+        isFirestoreLive = false;
+        updateCloudStatusBadge('error');
+        if (notifyUser) showToast('SDK Firebase belum termuat; memakai mode lokal.', 'warning');
+        return;
+      }
+
+      updateCloudStatusBadge('connecting');
+
+      try {
+        const room = sanitizeRoomSlug(store.profile.roomCode);
+        const appName = `kembangkecil_app_${room}`;
+        let targetApp = null;
+        try {
+          targetApp = firebase.app(appName);
+        } catch (notFoundErr) {
+          targetApp = firebase.initializeApp(saved.config, appName);
+        }
+
+        firestoreDbInstance = targetApp.firestore();
+        const docRef = firestoreDbInstance.collection('kembangkecil_rooms').doc(room);
+
+        docRef.get().then((snap) => {
+          if (snap.exists) {
+            const remoteStore = hydrateStore(snap.data());
+            isRemoteSyncing = true;
+            saveStore(remoteStore);
+            isRemoteSyncing = false;
+          } else {
+            docRef.set({
+              ...hydrateStore(store),
+              syncedAt: new Date().toISOString()
+            });
+          }
+
+          isFirestoreLive = true;
+          updateCloudStatusBadge('live');
+          if (notifyUser) showToast(`Terhubung real-time ke Firestore (Ruang: ${room})`);
+
+          firestoreUnsubscribe = docRef.onSnapshot(
+            (snapshot) => {
+              if (!snapshot.exists) return;
+              const incoming = hydrateStore(snapshot.data());
+              if (JSON.stringify(incoming) !== JSON.stringify(hydrateStore(store))) {
+                isRemoteSyncing = true;
+                saveStore(incoming);
+                isRemoteSyncing = false;
+                showToast('Data diperbarui secara real-time dari perangkat lain.', 'info');
+              }
+            },
+            (err) => {
+              console.error('Error snapshot Firestore:', err);
+              isFirestoreLive = false;
+              updateCloudStatusBadge('error');
+            }
+          );
+        }).catch((err) => {
+          console.error('Gagal mengakses dokumen Firestore:', err);
+          isFirestoreLive = false;
+          updateCloudStatusBadge('error');
+          if (notifyUser) showToast('Periksa aturan/konfigurasi Firestore. Tetap aman di mode lokal.', 'warning');
+        });
+      } catch (err) {
+        console.error('Gagal inisialisasi Firebase:', err);
+        isFirestoreLive = false;
+        updateCloudStatusBadge('error');
+        if (notifyUser) showToast('Konfigurasi Firebase tidak dapat terhubung.', 'warning');
+      }
+    }
+
+    function openFirebaseModal() {
+      const saved = loadSavedFirebaseSettings();
+      document.getElementById('firebaseRoomInput').value = sanitizeRoomSlug(store.profile.roomCode || saved.roomCode);
+      document.getElementById('firebaseConfigTextarea').value = saved.rawText || '';
+      const errBox = document.getElementById('firebaseModalError');
+      errBox.classList.add('hidden');
+      errBox.textContent = '';
+      document.getElementById('firebaseModal').classList.remove('hidden');
+    }
+
+    function closeFirebaseModal() {
+      document.getElementById('firebaseModal').classList.add('hidden');
+    }
+
+    function openShareModal() {
+      const room = sanitizeRoomSlug(store.profile.roomCode);
+      let shareUrl = `https://kembangkecil.app/?room=${encodeURIComponent(room)}`;
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('room', room);
+        shareUrl = u.toString();
+      } catch (e) {}
+      document.getElementById('shareUrlField').value = shareUrl;
+      document.getElementById('shareModal').classList.remove('hidden');
+    }
+
+    function closeShareModal() {
+      document.getElementById('shareModal').classList.add('hidden');
+    }
+
+    /**
+     * Inisialisasi langsung pada DOMContentLoaded
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      store = loadStore();
+      resetMeasurementForm();
+      renderAll();
+
+      // Hubungkan Firebase jika sudah dikonfigurasi
+      connectFirestoreIfConfigured(false);
+
+      // Tombol peran cepat Ayah / Bunda
+      document.querySelectorAll('.quick-editor-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosen = btn.getAttribute('data-quick-editor');
+          if (!chosen) return;
+          store.profile.activeEditor = chosen;
+          document.getElementById('profileEditorInput').value = chosen;
+          if (!document.getElementById('editingMeasurementId').value) {
+            document.getElementById('mUpdatedByInput').value = chosen;
+          }
+          saveStore(store, `Peran aktif diubah menjadi ${chosen}.`, 'info');
+        });
+      });
+
+      // Tombol Muat Data Awal (1–3 Bulan)
+      document.getElementById('btnLoadSeedNow').addEventListener('click', loadSeedDataNow);
+
+      // Simpan Profil
+      document.getElementById('profileForm').addEventListener('submit', handleProfileSave);
+      document.getElementById('btnTopSaveProfile').addEventListener('click', () => handleProfileSave(null));
+
+      // Perubahan tanggal lahir untuk hitung usia otomatis
+      document.getElementById('profileBirthDateInput').addEventListener('change', (e) => {
+        store.profile.birthDate = e.target.value;
+        renderHeaderAndProfile();
+      });
+
+      // Form Pengukuran Bulanan
+      document.getElementById('measurementForm').addEventListener('submit', handleMeasurementSubmit);
+      document.getElementById('btnCancelEditMeasurement').addEventListener('click', resetMeasurementForm);
+      document.getElementById('mWeightGramsInput').addEventListener('input', updateWeightKgHint);
+
+      // Delegasi Edit & Hapus di tabel
+      document.getElementById('historyTableBody').addEventListener('click', (event) => {
+        const btn = event.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (action === 'edit' && id) startEditMeasurement(id);
+        else if (action === 'delete' && id) deleteMeasurement(id);
+      });
+
+      // Filter Log Aktivitas (Semua / Ayah / Bunda)
+      document.querySelectorAll('.log-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const f = btn.getAttribute('data-log-filter');
+          if (f) {
+            activeActivityFilter = f;
+            renderActivityLogs();
+          }
+        });
+      });
+
+      // Export & Import
+      document.getElementById('btnExportCsv').addEventListener('click', handleExportCsv);
+      document.getElementById('btnCopyTsv').addEventListener('click', handleCopyTsv);
+      document.getElementById('btnExportJson').addEventListener('click', handleExportJson);
+      document.getElementById('btnImportJsonTrigger').addEventListener('click', () => {
+        document.getElementById('importJsonFileInput').click();
+      });
+      document.getElementById('importJsonFileInput').addEventListener('change', handleImportJson);
+
+      // Modal Firebase Firestore
+      document.getElementById('btnOpenFirebaseModal').addEventListener('click', openFirebaseModal);
+      document.getElementById('btnCloseFirebaseModal').addEventListener('click', closeFirebaseModal);
+      document.getElementById('btnCancelFirebaseModal').addEventListener('click', closeFirebaseModal);
+      document.getElementById('firebaseModal').addEventListener('click', (e) => {
+        if (e.target.id === 'firebaseModal') closeFirebaseModal();
+      });
+
+      document.getElementById('firebaseConfigForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('firebaseModalError');
+        errBox.classList.add('hidden');
+        errBox.textContent = '';
+
+        const roomCode = sanitizeRoomSlug(document.getElementById('firebaseRoomInput').value);
+        const rawText = document.getElementById('firebaseConfigTextarea').value.trim();
+
+        let parsedCfg = null;
+        if (rawText) {
+          try {
+            parsedCfg = parseConfigFlexible(rawText);
+          } catch (err) {
+            errBox.textContent = 'Format firebaseConfig belum valid. Pastikan berisi apiKey dan projectId.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+        }
+
+        saveFirebaseSettings(parsedCfg, parsedCfg ? JSON.stringify(parsedCfg, null, 2) : '', roomCode);
+        closeFirebaseModal();
+        renderAll();
+        connectFirestoreIfConfigured(true);
+      });
+
+      document.getElementById('btnResetFirebaseConfig').addEventListener('click', () => {
+        const roomCode = sanitizeRoomSlug(document.getElementById('firebaseRoomInput').value || store.profile.roomCode);
+        saveFirebaseSettings(null, '', roomCode);
+        document.getElementById('firebaseConfigTextarea').value = '';
+        closeFirebaseModal();
+        connectFirestoreIfConfigured(false);
+        renderAll();
+        showToast('Konfigurasi Firebase dihapus. Kembali ke Mode Lokal (localStorage).', 'info');
+      });
+
+      // Modal Salin Link & Share
+      document.getElementById('btnOpenShareModal').addEventListener('click', openShareModal);
+      document.getElementById('btnCloseShareModal').addEventListener('click', closeShareModal);
+      document.getElementById('btnCloseShareModalBottom').addEventListener('click', closeShareModal);
+      document.getElementById('shareModal').addEventListener('click', (e) => {
+        if (e.target.id === 'shareModal') closeShareModal();
+      });
+      document.getElementById('btnCopyShareUrl').addEventListener('click', () => {
+        const val = document.getElementById('shareUrlField').value;
+        copyTextSafe(val, 'Link aplikasi berhasil disalin!');
+      });
+    });
+  </script>
+</body>
+</html>
